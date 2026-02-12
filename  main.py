@@ -1,2 +1,2 @@
 def __main__():
-    print("Hell world") 
+    print("Heli world") 
