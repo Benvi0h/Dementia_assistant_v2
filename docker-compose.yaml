@@ -1,0 +1,44 @@
+version : "3.9"
+
+services :
+  rag:
+    build : ./RAG
+    image : elastic-search 
+
+    networks : 
+      - elastic
+      
+    ports : 
+      - "9200:9200" 
+
+    environment:
+      - xpack.ml.use_auto_machine_memory_percent=true 
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=false
+      - xpack.ml.use_auto_machine_memory_percent=true
+      # If enrollment token is needed:
+      # - ENROLLMENT_TOKEN=<token>
+      
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+
+    mem_limit : 6g
+
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+      #memlock:
+      #  soft: -1
+      #  hard: -1
+
+    stdin_open : true
+    tty : true
+
+volumes:
+  esdata:
+
+networks :
+  elastic:
+    driver : bridge
