@@ -1,8 +1,8 @@
 version : "3.9"
 
 services :
-  rag:
-    build : ./RAG
+  elastic:
+    build : ./RAG/Elastic
     image : elastic-search 
 
     networks : 
@@ -35,6 +35,18 @@ services :
 
     stdin_open : true
     tty : true
+  kibana:
+
+    build: ./RAG/kibana
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elastic:9200
+    ports:
+      - "5601:5601"
+    networks:
+      - elastic
+    depends_on:
+      - elastic  
 
 volumes:
   esdata:

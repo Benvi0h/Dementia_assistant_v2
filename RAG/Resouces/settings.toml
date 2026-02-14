@@ -1,0 +1,2 @@
+[elastic_search]
+url="http://localhost:9200" 
