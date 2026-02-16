@@ -1,0 +1,19 @@
+patient_fam_memories:
+  name : "Patient_fam_memories"
+  settings:
+    index :
+      mode : "standard"
+      routing_partition_size : 1
+      load_fixed_bitset_filters_eagerly : true
+      number_of_replicas : 2
+      refresh_interval : "4s"
+
+patient_fam_memories_2:
+  name : "Patient_fam_memories"
+  settings:
+    index :
+      mode : "standard"
+      routing_partition_size : 1
+      load_fixed_bitset_filters_eagerly : true
+      number_of_replicas : 2
+      refresh_interval : "4s"
