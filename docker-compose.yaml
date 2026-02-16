@@ -3,7 +3,7 @@ version : "3.9"
 services :
   elastic:
     build : ./RAG/Elastic
-    image : elastic-search 
+    #image : my-elasticsearch:9.3.0 
 
     networks : 
       - elastic
@@ -12,7 +12,6 @@ services :
       - "9200:9200" 
 
     environment:
-      - xpack.ml.use_auto_machine_memory_percent=true 
       - discovery.type=single-node
       - bootstrap.memory_lock=true
       - xpack.security.enabled=false

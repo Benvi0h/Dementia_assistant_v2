@@ -1,0 +1,5 @@
+[elastic_search]
+url="http://localhost:9200" 
+
+[index_config_path]
+path = "Resources/data_index_configs.yaml"
