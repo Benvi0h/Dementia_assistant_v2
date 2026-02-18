@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from dependency_injector import containers, providers
 from langchain_community.document_loaders import PyPDFLoader
 
+from RAG.Providers import ElasticClientProvider
 from RAG.Resources.resource_manager import settings
 
 logger = logging.getLogger(__name__)
@@ -17,12 +18,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 PDF_BASE_DIR = Path(__file__).resolve().parent.parent
 
 class PypdfLoaderContainer(containers.DeclarativeContainer):
-    file_path : str = providers.Object()
-    pdf_loader : PyPDFLoader = providers.Singleton(PyPDFLoader,
+    file_path : str = providers.Object("")
+    pdf_loader : providers.Singleton = providers.Singleton(PyPDFLoader,
                                     file_path = file_path)
 
 class DocumentPutGetDc(BaseModel):
-    elastic_search_client : Elasticsearch 
+    elastic_search_client : Elasticsearch = ElasticClientProvider().elastic_client()
     file_list : List["str"]
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -36,9 +37,9 @@ class DocumentPutGetDc(BaseModel):
         return val
 
 class DocumentPutGetSevice(DocumentPutGetDc):
-    def __init__(self):
-        self.index_configs : Optional[List] = [] 
-    
+    #def __init__(self):
+    index_configs : Optional[List] = [] 
+   
     def create_index_directories(self):
         for index in self.index_configs:
             os.mkdir(index)

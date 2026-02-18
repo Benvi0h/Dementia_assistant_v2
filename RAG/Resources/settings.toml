@@ -3,3 +3,7 @@ url="http://localhost:9200"
 
 [index_config_path]
 path = "Resources/data_index_configs.yaml"
+
+[embeddings_index]
+index = ""
+path = "Resources/embeddings_index_configs.yaml"
