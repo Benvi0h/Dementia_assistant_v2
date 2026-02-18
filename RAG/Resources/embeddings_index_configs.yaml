@@ -1,0 +1,15 @@
+properties:
+  "properties": 
+      "plot_embedding": 
+          "type": "dense_vector"
+          "dims": 1024
+          "element_type": "byte"
+      "plot": 
+          "type": "text"
+
+settings:
+  "settings":
+    "index": 
+        "default_pipeline": "cohere_embeddings"
+
+
