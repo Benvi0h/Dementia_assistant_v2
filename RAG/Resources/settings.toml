@@ -4,6 +4,19 @@ url="http://localhost:9200"
 [index_config_path]
 path = "Resources/data_index_configs.yaml"
 
-[embeddings_index]
-index = ""
-path = "Resources/embeddings_index_configs.yaml"
+[inference_service]
+task_type = "text_embedding" 
+inference_id = "hugging-face-embeddings"
+service = "hugging_face"
+api_key = "" 
+url = ""
+embedding_model="all-MiniLM-L6-v2"
+
+[vector_store_config]
+index = "patient_memory_embeddings"
+es_url = "http://localhost:9200"
+text_field= "conversation"
+vector_field= "conversation_embeddings"
+batch_size = 1024 
+distance_strategy= "COSINE"
+

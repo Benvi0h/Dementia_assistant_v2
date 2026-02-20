@@ -9,6 +9,7 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, field_validator
 from dependency_injector import containers, providers
 from langchain_community.document_loaders import PyPDFLoader
+from llama_index.core.postprocessor import SimilarityPostprocessor
 
 from RAG.Providers import ElasticClientProvider
 from RAG.Resources.resource_manager import settings
@@ -92,7 +93,7 @@ class DocumentPutGetSevice(DocumentPutGetDc):
             resp = self.elastic_search_client.index(
                 index=index,
                 document=document)
-
+            
 
 
 
