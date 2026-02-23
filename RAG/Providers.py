@@ -2,6 +2,7 @@ from dependency_injector import providers, containers
 from elasticsearch import Elasticsearch
 from llama_index.vector_stores import ElasticsearchStore
 from RAG.Resources.resource_manager import settings
+from langchain_ollama import OllamaLLM
 
 from langchain_community.document_loaders import PyPDFLoader
 
@@ -23,3 +24,8 @@ class ElasticVectorStoreProvider(containers.DeclarativeContainer):
                                                       distance_strategy= settings.vector_store_config.distance_strategy
                                                       )
 
+class LLMProvider(containers.DeclarativeContainer):
+    llm : providers.Factory = providers.Factory(OllamaLLM,
+                                                model=settings.llm_config.model,
+                                                temperature=settings.llm_config.temperature,
+                                                num_predict=settings.llm_config.num_predict,)

@@ -17,7 +17,8 @@ dependencies = [
     "pyyaml (>=6.0.3,<7.0.0)",
     "dependency-injector (>=4.48.3,<5.0.0)",
     "pandas (>=2.0,<3.0)",
-    "llama-index (>=0.14.15,<0.15.0)"
+    "llama-index (>=0.14.15,<0.15.0)",
+    "langchain-ollama (>=1.0.1,<2.0.0)"
 ]
 
 
