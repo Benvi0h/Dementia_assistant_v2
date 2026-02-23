@@ -1,23 +1,27 @@
 import logging
-import yaml
+from llama_index.core.postprocessor import SentenceTransformerRerank
 from pathlib import Path
-import os
 
 from RAG import Providers
 from elasticsearch import Elasticsearch
 from sentence_transformers import SentenceTransformer
-from llama_index.vector_stores import ElasticsearchStore
+from llama_index.vector_stores.elasticsearch import ElasticsearchStore
 from llama_index.core.ingestion import IngestionPipeline
 from llama_index.core.retrievers import VectorIndexRetriever
 from llama_index.core.query_engine import RetrieverQueryEngine
+from llama_index.core import get_response_synthesizer
+from llama_index.core.schema import TransformComponent
 
-from typing import Optional
+from huggingface_hub import login
+
+from typing import Optional, ClassVar
 #from RAG.Resouces.resource_manager import settings
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr
 
 from RAG.Resources.resource_manager import settings
 from RAG.Providers import ElasticClientProvider
 
+login(token = settings.huggingface.token)
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     level=logging.INFO,
@@ -33,22 +37,27 @@ class InferenceDc(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True) 
 
 class InferenceSevice(InferenceDc):
-    #inference_ep  = None
-    embedding_model = SentenceTransformer(settings.inference_service.embedding_model)
-    vector_store : ElasticsearchStore = Providers.ElasticVectorStoreProvider().vector_store()
-    pipeline = None
+    _embedding_model : SentenceTransformer = PrivateAttr(default_factory = lambda:SentenceTransformer(settings.inference_service.embedding_model,
+                                          token = settings.huggingface.token))
+    _vector_store : ElasticsearchStore = PrivateAttr(default_factory = lambda :Providers.ElasticVectorStoreProvider().vector_store())     
+    _node_post_processor : SentenceTransformerRerank = PrivateAttr(default_factory = lambda:SentenceTransformerRerank(model=settings.inference_service.node_post_processor, top_n=3))
+    pipeline : Optional[IngestionPipeline] = None
 
     def create_injestion_pipeline(self):
         try:
-            pipeline = IngestionPipeline(
-                transformations = [self.embedding_model],
-                vector_store = self.vector_store
+            self.pipeline = IngestionPipeline(
+                transformations = [TransformComponent(
+                    model_type=type(self._embedding_model),
+                    input_value=self._embedding_model,
+                    input_type=type(self._embedding_model)
+                )],
+                vector_store = self._vector_store
             )        
         except Exception as e:
             logger.error(f"Failed to create Injestion pipeline : {e}")
-        return pipeline
+        return self.pipeline
 
-    def injest_data(self, pipeline, documents):
+    def injest_data(self, documents):
         try:
             if self.pipeline:
                 pipe = self.pipeline.run(documents = documents)
@@ -63,16 +72,14 @@ class InferenceSevice(InferenceDc):
     def query_vector_store(self, query : str):
         try:
             retriever = VectorIndexRetriever(
-                index=index,
+                index=settings.vector_store_config.index,
                 similarity_top_k=10,
             )
             response_synthesizer = get_response_synthesizer()
             query_engine = RetrieverQueryEngine(
                 retriever=retriever,
                 response_synthesizer=response_synthesizer,
-                node_postprocessors=[SentenceTransformerRerank(
-                    model=settings.inference_service.embedding_model, 
-                    top_n=3)],
+                node_postprocessors=[self.node_post_processor],
             )
             response = query_engine.query(query)
             return response

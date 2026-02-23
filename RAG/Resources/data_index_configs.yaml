@@ -1,5 +1,5 @@
 patient_fam_memories:
-  name : "Patient_fam_memories"
+  name : "patient_fam_memories"
   settings:
     index :
       mode : "standard"
@@ -9,7 +9,7 @@ patient_fam_memories:
       refresh_interval : "4s"
 
 patient_fam_memories_2:
-  name : "Patient_fam_memories"
+  name : "patient_fam_memories"
   settings:
     index :
       mode : "standard"

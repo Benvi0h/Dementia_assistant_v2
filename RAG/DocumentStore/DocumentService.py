@@ -2,26 +2,20 @@ import logging
 import yaml
 from pathlib import Path
 import os
+from datetime import datetime
 
 from elasticsearch import Elasticsearch
 from typing import List, Optional
 #from RAG.Resouces.resource_manager import settings
 from pydantic import BaseModel, ConfigDict, field_validator
-from dependency_injector import containers, providers
-from langchain_community.document_loaders import PyPDFLoader
-from llama_index.core.postprocessor import SimilarityPostprocessor
 
-from RAG.Providers import ElasticClientProvider
+from RAG.Providers import ElasticClientProvider,PypdfLoaderProvider
 from RAG.Resources.resource_manager import settings
 
 logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent.parent
 PDF_BASE_DIR = Path(__file__).resolve().parent.parent
 
-class PypdfLoaderContainer(containers.DeclarativeContainer):
-    file_path : str = providers.Object("")
-    pdf_loader : providers.Singleton = providers.Singleton(PyPDFLoader,
-                                    file_path = file_path)
 
 class DocumentPutGetDc(BaseModel):
     elastic_search_client : Elasticsearch = ElasticClientProvider().elastic_client()
@@ -38,7 +32,6 @@ class DocumentPutGetDc(BaseModel):
         return val
 
 class DocumentPutGetSevice(DocumentPutGetDc):
-    #def __init__(self):
     index_configs : Optional[List] = [] 
    
     def create_index_directories(self):
@@ -84,20 +77,58 @@ class DocumentPutGetSevice(DocumentPutGetDc):
 
     
 
-    def update_index_store(self, index : str | None):
-        for file_path in self.file_list:
+    def update_index_store(self, index : str ):
+        for file in self.file_list:
 
-            loader = PypdfLoaderContainer()
-            loader.file_path.override(file_path)
-            document = loader.pdf_loader()
-            resp = self.elastic_search_client.index(
-                index=index,
-                document=document)
+            loader = PypdfLoaderProvider(file_path = file)
+            print(f"Trying to access file : {file}")
+            documents = loader.pdf_loader().load()
+            for document in documents:
+                body = {
+                    "content":document.page_content,
+                    "metadata":document.metadata,
+                    "created_at":datetime.utcnow()
+                }
+                resp = self.elastic_search_client.index(
+                    index=index,
+                    document=body)
+            return resp 
+
+    def get_documents_from_index(self, index : str):
+        res_docs = [] 
+        pit = self.elastic_search_client.open_point_in_time(index = index, keep_alive = "5m")
+        pit_id = pit['id']
+        
+        search_after = None 
+        while True:
+            body = {
+                "size": 1000,
+                "pit": {
+                    "id": pit_id,
+                    "keep_alive": "5m"
+                },
+                "sort": [
+                    {"created_at": "asc"},
+                ],
+                "query": {"match_all": {}}
+            }
             
+            if search_after:
+                body["search_after"] = search_after
 
+            response = self.elastic_search_client.search(body = body)
+            hits = response["hits"]['hits']
 
-
-
+            if not hits:
+                break
+            
+            for doc in hits:
+                print(doc)
+                res_docs.append(doc) 
+            search_after = hits[-1]["sort"]
+        self.elastic_search_client.close_point_in_time(body = {"id":pit_id})
+        return res_docs
+        
 
 
 
