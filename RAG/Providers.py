@@ -2,6 +2,7 @@ from dependency_injector import providers, containers
 from elasticsearch import Elasticsearch
 from llama_index.vector_stores.elasticsearch import ElasticsearchStore
 from RAG.Resources.resource_manager import settings
+from langchain_ollama import OllamaLLM
 
 from langchain_community.document_loaders import PyPDFLoader
 
@@ -27,3 +28,8 @@ class PypdfLoaderProvider(containers.DeclarativeContainer):
     pdf_loader : providers.Factory = providers.Factory(PyPDFLoader,
                                 file_path = file_path)
 
+class LLMProvider(containers.DeclarativeContainer):
+    llm : providers.Factory = providers.Factory(OllamaLLM,
+                                                model=settings.llm_config.model,
+                                                temperature=settings.llm_config.temperature,
+                                                num_predict=settings.llm_config.num_predict,)
