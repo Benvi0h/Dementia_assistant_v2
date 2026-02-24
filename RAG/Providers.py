@@ -3,20 +3,20 @@ from elasticsearch import Elasticsearch
 from llama_index.vector_stores.elasticsearch import ElasticsearchStore
 from RAG.Resources.resource_manager import settings
 from langchain_ollama import OllamaLLM
+from llama_index.readers.file import PDFReader
 
-from langchain_community.document_loaders import PyPDFLoader
 
 class ElasticClientProvider(containers.DeclarativeContainer):
     elastic_client : providers.Singleton = providers.Singleton(Elasticsearch, 
                                                                hosts = [settings.elastic_search.url]) 
 
 class PypdfLoaderContainer(containers.DeclarativeContainer):
-    pdf_loader : providers.Factory = providers.Factory(PyPDFLoader)
+    pdf_loader : providers.Factory = providers.Factory(PDFReader)
 
 class ElasticVectorStoreProvider(containers.DeclarativeContainer):
     vector_store : providers.Factory = providers.Factory(ElasticsearchStore,
                                                       index_name = settings.vector_store_config.index,
-                                                      es_url = settings.vector_store_config.es_url, 
+                                                      es_url = settings.elastic_search.url, 
                                                       text_field= settings.vector_store_config.text_field, 
                                                       vector_field= settings.vector_store_config.vector_field, 
                                                       batch_size = settings.vector_store_config.batch_size,  
@@ -24,9 +24,7 @@ class ElasticVectorStoreProvider(containers.DeclarativeContainer):
                                                       )
 
 class PypdfLoaderProvider(containers.DeclarativeContainer):
-    file_path : str = providers.Dependency() 
-    pdf_loader : providers.Factory = providers.Factory(PyPDFLoader,
-                                file_path = file_path)
+    pdf_loader : providers.Factory = providers.Factory(PDFReader)
 
 class LLMProvider(containers.DeclarativeContainer):
     llm : providers.Factory = providers.Factory(OllamaLLM,
