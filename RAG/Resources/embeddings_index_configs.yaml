@@ -1,8 +1,6 @@
-embeddings_config:
-    settings:
-        settings:
-            index: 
-                default_pipeline: cohere_embeddings
+patient_memory_embeddings:
+    name : "patient_memory_embeddings"
+    settings: {}
 
 
     mappings:

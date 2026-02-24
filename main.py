@@ -15,13 +15,14 @@ obj = DocumentPutGetSevice(file_list = filelist)
 print(obj.connect_to_db())
 print(obj.create_indices())
 print(obj.update_index_store( index = "patient_fam_memories"))
-docs = obj.get_documents_from_index(index = "patient_fam_memories")
+#docs = obj.get_documents_from_index(index = "patient_fam_memories")
 
-obj2 = InferenceSevice()
+obj2 = InferenceSevice(document_service = obj)
 
 
 print(obj2.create_injestion_pipeline())
-print(obj2.injest_data(docs))
+print(obj2.create_vector_store())
+print(obj2.injest_data())
 
 #print(obj2.query_vector_store())
 

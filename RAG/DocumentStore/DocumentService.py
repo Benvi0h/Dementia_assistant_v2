@@ -80,12 +80,12 @@ class DocumentPutGetSevice(DocumentPutGetDc):
     def update_index_store(self, index : str ):
         for file in self.file_list:
 
-            loader = PypdfLoaderProvider(file_path = file)
+            loader = PypdfLoaderProvider()
             print(f"Trying to access file : {file}")
-            documents = loader.pdf_loader().load()
+            documents = loader.pdf_loader().load_data(file = file)
             for document in documents:
                 body = {
-                    "content":document.page_content,
+                    "content":document.text,
                     "metadata":document.metadata,
                     "created_at":datetime.utcnow()
                 }
@@ -100,33 +100,38 @@ class DocumentPutGetSevice(DocumentPutGetDc):
         pit_id = pit['id']
         
         search_after = None 
-        while True:
-            body = {
-                "size": 1000,
-                "pit": {
-                    "id": pit_id,
-                    "keep_alive": "5m"
-                },
-                "sort": [
-                    {"created_at": "asc"},
-                ],
-                "query": {"match_all": {}}
-            }
-            
-            if search_after:
-                body["search_after"] = search_after
+        try:
+            while True:
+                body = {
+                    "size": 1000,
+                    "pit": {
+                        "id": pit_id,
+                        "keep_alive": "5m"
+                    },
+                    "sort": [
+                        {"created_at": "asc"},
+                    ],
+                    "query": {"match_all": {}}
+                }
+                
+                if search_after:
+                    body["search_after"] = search_after
 
-            response = self.elastic_search_client.search(body = body)
-            hits = response["hits"]['hits']
+                response = self.elastic_search_client.search(body = body)
+                hits = response["hits"]['hits']
 
-            if not hits:
-                break
-            
-            for doc in hits:
-                print(doc)
-                res_docs.append(doc) 
-            search_after = hits[-1]["sort"]
-        self.elastic_search_client.close_point_in_time(body = {"id":pit_id})
+                if not hits:
+                    break
+                
+                for doc in hits:
+                    print(doc)
+                    #res_docs.append(doc) 
+                    yield doc["_source"]
+
+                search_after = hits[-1]["sort"]
+
+        finally:
+            self.elastic_search_client.close_point_in_time(body = {"id":pit_id})
         return res_docs
         
 
