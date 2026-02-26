@@ -6,10 +6,9 @@ from datetime import datetime
 
 from elasticsearch import Elasticsearch
 from typing import List, Optional
-#from RAG.Resouces.resource_manager import settings
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from RAG.Providers import ElasticClientProvider,PypdfLoaderProvider
+from llama_index.readers.file import PDFReader
 from RAG.Resources.resource_manager import settings
 
 logger = logging.getLogger(__name__)
@@ -18,11 +17,13 @@ PDF_BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 class DocumentPutGetDc(BaseModel):
-    elastic_search_client : Elasticsearch = ElasticClientProvider().elastic_client()
+    elastic_search_client : Elasticsearch 
     file_list : List["str"]
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
-    
+    index_configs : Optional[List]
+    _loader : PDFReader
+
     @field_validator("elastic_search_client")
     @classmethod
     def elastic_validator(cls, val):
@@ -32,8 +33,7 @@ class DocumentPutGetDc(BaseModel):
         return val
 
 class DocumentPutGetSevice(DocumentPutGetDc):
-    index_configs : Optional[List] = [] 
-   
+
     def create_index_directories(self):
         for index in self.index_configs:
             os.mkdir(index)
@@ -80,9 +80,9 @@ class DocumentPutGetSevice(DocumentPutGetDc):
     def update_index_store(self, index : str ):
         for file in self.file_list:
 
-            loader = PypdfLoaderProvider()
+            #loader = PypdfLoaderProvider()
             print(f"Trying to access file : {file}")
-            documents = loader.pdf_loader().load_data(file = file)
+            documents = self._loader.pdf_loader().load_data(file = file)
             for document in documents:
                 body = {
                     "content":document.text,
