@@ -1,6 +1,7 @@
 import logging
 from llama_index.core.postprocessor import SentenceTransformerRerank
 from pathlib import Path
+from llama_index.core.vector_stores.types import VectorStoreQueryMode
 import yaml
 import os
 from typing import List
@@ -12,7 +13,7 @@ from llama_index.vector_stores.elasticsearch import ElasticsearchStore
 from llama_index.core.ingestion import IngestionPipeline
 from llama_index.core.retrievers import VectorIndexRetriever
 from llama_index.core.query_engine import RetrieverQueryEngine
-from llama_index.core import get_response_synthesizer, Document
+from llama_index.core import get_response_synthesizer, Document, VectorStoreIndex
 from llama_index.core.schema import TransformComponent
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
@@ -45,14 +46,22 @@ class InferenceDc(BaseModel):
     document_service : DocumentPutGetSevice     
     model_config = ConfigDict(arbitrary_types_allowed=True) 
 
-class InferenceSevice(InferenceDc):
-    _embedding_model : HuggingFaceEmbedding = PrivateAttr(default_factory = lambda:HuggingFaceEmbedding(settings.inference_service.embedding_model,
-                                          token = settings.huggingface.token))
-    _vector_store : ElasticsearchStore = PrivateAttr(default_factory = lambda :Providers.ElasticVectorStoreProvider().vector_store())     
-    _node_post_processor : SentenceTransformerRerank = PrivateAttr(default_factory = lambda:SentenceTransformerRerank(model=settings.inference_service.node_post_processor, top_n=3))
-    pipeline : Optional[IngestionPipeline] = None
-    elastic_search_client : Elasticsearch = ElasticClientProvider().elastic_client()
-    vector_index_configs : List = []
+class InferenceService(InferenceDc):
+    
+    def __init__(self, embedding_model : HuggingFaceEmbedding, 
+                 node_post_processor : SentenceTransformerRerank,
+                 vector_store : ElasticsearchStore,
+                 vector_index : VectorStoreIndex,
+                 elastic_search_client : Elasticsearch):
+        
+        self._embedding_model : HuggingFaceEmbedding = embedding_model        
+        self._vector_store : ElasticsearchStore = vector_store        
+        self._node_post_processor : SentenceTransformerRerank = node_post_processor 
+        self._vector_index : VectorStoreIndex = vector_index
+
+        self.pipeline : IngestionPipeline 
+        self._elastic_search_client : Elasticsearch = elastic_search_client
+        self.vector_index_configs : List = []
 
     def create_injestion_pipeline(self):
         try:
@@ -65,7 +74,7 @@ class InferenceSevice(InferenceDc):
         return self.pipeline
 
     def create_vector_store(self):
-        elastic_indices = self.elastic_search_client.indices.get_alias()
+        elastic_indices = self._elastic_search_client.indices.get_alias()
         index_config_path = settings.vector_store_config.config_path
         
         try :
@@ -77,7 +86,7 @@ class InferenceSevice(InferenceDc):
                 self.vector_index_configs.append(index_conf) 
 
                 if index not in elastic_indices:
-                    self.elastic_search_client.indices.create(
+                    self._elastic_search_client.indices.create(
                         index = index,
                         settings = index_conf["settings"],
                         mappings = index_conf["mappings"]
@@ -123,19 +132,23 @@ class InferenceSevice(InferenceDc):
         except Exception as e:
             logger.error(f"Failed to insert documents with exception : {e}")
     
+    
     def query_vector_store(self, query : str):
         try:
+
             retriever = VectorIndexRetriever(
-                index=settings.vector_store_config.index,
+                index = self._vector_index,
                 similarity_top_k=10,
+                vector_store_query_mode =VectorStoreQueryMode.HYBRID 
             )
-            response_synthesizer = get_response_synthesizer()
-            query_engine = RetrieverQueryEngine(
-                retriever=retriever,
-                response_synthesizer=response_synthesizer,
-                node_postprocessors=[self.node_post_processor],
-            )
-            response = query_engine.query(query)
+            #response_synthesizer = get_response_synthesizer()
+            #query_engine = RetrieverQueryEngine(
+            #    retriever=retriever,
+            #    response_synthesizer=response_synthesizer,
+            #    node_postprocessors=[self.node_post_processor],
+            #)
+            #response = query_engine.query(query)
+            response = retriever.retrieve(query)
             return response
 
         except Exception as e:

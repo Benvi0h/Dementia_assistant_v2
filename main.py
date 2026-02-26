@@ -21,10 +21,10 @@ obj2 = InferenceSevice(document_service = obj)
 
 
 print(obj2.create_injestion_pipeline())
-print(obj2.create_vector_store())
-print(obj2.injest_data())
+#print(obj2.create_vector_store())
+#print(obj2.injest_data())
 
-#print(obj2.query_vector_store())
+print(obj2.query_vector_store("Parallel processing."))
 
 
 
