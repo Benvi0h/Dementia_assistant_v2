@@ -139,13 +139,15 @@ class InferenceService(InferenceDc):
 
     def query_vector_index(self, query : str):
         try:
-            
-            retriever = VectorIndexRetriever(
-                    index = self.vector_index,
-                    similarity_top_k=10,
-                    vector_store_query_mode =VectorStoreQueryMode.DEFAULT 
-                )
-            response = retriever.retrieve(query)
+            if self.vector_index:
+                retriever = VectorIndexRetriever(
+                        index = self.vector_index,
+                        similarity_top_k=10,
+                        vector_store_query_mode =VectorStoreQueryMode.DEFAULT 
+                    )
+                response = retriever.retrieve(query)
+            else:
+                response = "Vector index not initialized."
             return response
 
         except Exception as e:
