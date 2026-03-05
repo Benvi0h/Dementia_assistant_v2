@@ -1,7 +1,11 @@
 from dependency_injector import providers, containers
 from elasticsearch import Elasticsearch
-from llama_index.vector_stores.elasticsearch import ElasticsearchStore
+from llama_index.vector_stores.elasticsearch import ElasticsearchStore, AsyncDenseVectorStrategy
 from llama_index.core import get_response_synthesizer, Document, VectorStoreIndex
+from llama_index.vector_stores.elasticsearch import (
+    AsyncDenseVectorStrategy,
+)
+
 from RAG.Resources.resource_manager import settings
 from langchain_ollama import OllamaLLM
 
@@ -14,37 +18,45 @@ class InfrastructureContainer(containers.DeclarativeContainer):
 
     config = providers.Configuration()
 
-    elastic_client : providers.Singleton = providers.Singleton(Elasticsearch, hosts = [config.elastic_search.url]) 
+    elastic_client = providers.Singleton(
+        Elasticsearch,
+        config.elasticsearch.url
+    )
 
-    pdf_loader : providers.Factory  = providers.Factory(PDFReader)
+    pdf_loader = providers.Factory(PDFReader)
 
-    vector_store : providers.Factory  = providers.Factory(ElasticsearchStore,
-                                        index_name = config.vector_store_config.index,
-                                        es_url = config.elastic_search.url, 
-                                        text_field= config.vector_store_config.text_field, 
-                                        vector_field= config.vector_store_config.vector_field, 
-                                        batch_size = config.vector_store_config.batch_size,  
-                                        distance_strategy= config.vector_store_config.distance_strategy
-                                        )
+    vector_store = providers.Factory(
+        ElasticsearchStore,
+        index_name=config.vector_store.index,
+        es_url=config.elasticsearch.url,
+        text_field=config.vector_store.text_field,
+        vector_field=config.vector_store.vector_field,
+        batch_size=config.vector_store.batch_size,
+        distance_strategy=config.vector_store.distance_strategy,
+        retrieval_strategy=AsyncDenseVectorStrategy(),
+    )
 
-    embed_model : providers.Singleton = providers.Singleton(
-                                            HuggingFaceEmbedding,
-                                            model_name=config.embedding.model_name,
-                                            token=config.embedding.token,
-                                        )  
+    embed_model = providers.Singleton(
+        HuggingFaceEmbedding,
+        model_name=config.embedding.model_name,
+        token=config.embedding.token,
+    )
 
-    llm : providers.Factory  = providers.Factory(OllamaLLM,
-                            model=config.llm_config.model,
-                            temperature=config.llm_config.temperature,
-                            num_predict=config.llm_config.num_predict)
+    llm = providers.Factory(
+        OllamaLLM,
+        model=config.llm.model,
+        temperature=config.llm.temperature,
+        num_predict=config.llm.num_predict,
+    )
 
-    vector_index : providers.Singleton = providers.Singleton(VectorStoreIndex.from_vector_store, 
-                                        vector_store = config.vector_store_config.vector_store,
-                                        embed_model = config.vector_store_config.embed_model) 
-
-    node_post_processor : providers.Singleton = providers.Singleton(SentenceTransformerRerank,
-                                               model=settings.inference_service.node_post_processor, 
-                                               top_n=3)
- 
-
+    vector_index = providers.Singleton(
+        VectorStoreIndex.from_vector_store,
+        vector_store=vector_store,
+        embed_model=embed_model,
+    )
     
+    node_post_processor = providers.Singleton(
+        SentenceTransformerRerank,
+        model=config.inference.node_post_processor,
+        top_n=3,
+    )   

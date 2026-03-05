@@ -22,7 +22,7 @@ class DocumentPutGetDc(BaseModel):
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
     index_configs : Optional[List]
-    _loader : PDFReader
+    loader : PDFReader
 
     @field_validator("elastic_search_client")
     @classmethod
@@ -82,7 +82,7 @@ class DocumentPutGetSevice(DocumentPutGetDc):
 
             #loader = PypdfLoaderProvider()
             print(f"Trying to access file : {file}")
-            documents = self._loader.pdf_loader().load_data(file = file)
+            documents = self.loader.load_data(file = file)
             for document in documents:
                 body = {
                     "content":document.text,
@@ -92,7 +92,7 @@ class DocumentPutGetSevice(DocumentPutGetDc):
                 resp = self.elastic_search_client.index(
                     index=index,
                     document=body)
-            return resp 
+        return resp 
 
     def get_documents_from_index(self, index : str):
         res_docs = [] 

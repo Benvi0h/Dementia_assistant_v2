@@ -9,22 +9,21 @@ from typing import List
 from RAG import Providers
 from elasticsearch import Elasticsearch
 from sentence_transformers import SentenceTransformer
-from llama_index.vector_stores.elasticsearch import ElasticsearchStore
+from llama_index.vector_stores.elasticsearch import ElasticsearchStore, AsyncDenseVectorStrategy
 from llama_index.core.ingestion import IngestionPipeline
 from llama_index.core.retrievers import VectorIndexRetriever
-from llama_index.core.query_engine import RetrieverQueryEngine
 from llama_index.core import get_response_synthesizer, Document, VectorStoreIndex
 from llama_index.core.schema import TransformComponent
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 
 from huggingface_hub import login
 
-from typing import Optional, ClassVar
+from typing import Optional
 #from RAG.Resouces.resource_manager import settings
-from pydantic import BaseModel, ConfigDict, PrivateAttr
+from pydantic import BaseModel, ConfigDict, Field
 
 from RAG.Resources.resource_manager import settings
-from RAG.Providers import ElasticClientProvider
+#from RAG.Providers import ElasticClientProvider
 from RAG.DocumentStore.DocumentService import DocumentPutGetSevice
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -41,40 +40,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 class InferenceDc(BaseModel):
-    es_client : Elasticsearch = ElasticClientProvider().elastic_client()
+    #es_client : Elasticsearch = ElasticClientProvider().elastic_client()
     task_type : Optional[str] = None 
     document_service : DocumentPutGetSevice     
     model_config = ConfigDict(arbitrary_types_allowed=True) 
 
 class InferenceService(InferenceDc):
+
+    embedding_model : HuggingFaceEmbedding 
+    vector_store : ElasticsearchStore 
+    node_post_processor : SentenceTransformerRerank 
+    vector_index : VectorStoreIndex 
     
-    def __init__(self, embedding_model : HuggingFaceEmbedding, 
-                 node_post_processor : SentenceTransformerRerank,
-                 vector_store : ElasticsearchStore,
-                 vector_index : VectorStoreIndex,
-                 elastic_search_client : Elasticsearch):
-        
-        self._embedding_model : HuggingFaceEmbedding = embedding_model        
-        self._vector_store : ElasticsearchStore = vector_store        
-        self._node_post_processor : SentenceTransformerRerank = node_post_processor 
-        self._vector_index : VectorStoreIndex = vector_index
+    pipeline: Optional[IngestionPipeline] = None
+    vector_index_configs: List = Field(default_factory=list)
 
-        self.pipeline : IngestionPipeline 
-        self._elastic_search_client : Elasticsearch = elastic_search_client
-        self.vector_index_configs : List = []
+    elastic_search_client : Elasticsearch 
 
-    def create_injestion_pipeline(self):
-        try:
-            self.pipeline = IngestionPipeline(
-                transformations = [self._embedding_model],
-                vector_store = self._vector_store
-            )        
-        except Exception as e:
-            logger.error(f"Failed to create Injestion pipeline : {e}")
-        return self.pipeline
 
     def create_vector_store(self):
-        elastic_indices = self._elastic_search_client.indices.get_alias()
+        elastic_indices = self.elastic_search_client.indices.get_alias()
         index_config_path = settings.vector_store_config.config_path
         
         try :
@@ -84,13 +69,19 @@ class InferenceService(InferenceDc):
             for index_key, index_conf in index_configs.items():
                 index = index_conf["name"]  
                 self.vector_index_configs.append(index_conf) 
-
+                
+                #Vector store already injected, this block is just in case if anything fails in betweeen.
                 if index not in elastic_indices:
-                    self._elastic_search_client.indices.create(
-                        index = index,
-                        settings = index_conf["settings"],
-                        mappings = index_conf["mappings"]
+                    self.vector_store = ElasticsearchStore(
+                        index_name=settings.vector_store_config.index,
+                        es_url= settings.elastic_search.url,
+                        text_field="conversation",
+                        vector_field="conversation_embeddings",
+                        retrieval_strategy=AsyncDenseVectorStrategy(),
                     )
+                    self.vector_index = VectorStoreIndex.from_vector_store(vector_store=self.vector_store,
+                                                                           embed_model=self.embedding_model)
+        
                     logger.info(f"The index {index} was created.")
                 logger.info(f"The index {index} already exists.")
 
@@ -99,6 +90,18 @@ class InferenceService(InferenceDc):
 
         except Exception as e:
             logger.error(f"Vector index creation error : {e}") 
+
+
+    def create_injestion_pipeline(self):
+        try:
+            self.create_vector_store()
+            self.pipeline = IngestionPipeline(
+                transformations = [self.embedding_model],
+                vector_store = self.vector_store
+            )        
+        except Exception as e:
+            logger.error(f"Failed to create Injestion pipeline : {e}")
+        return self.pipeline
 
 
     def injest_data(self):
@@ -133,21 +136,15 @@ class InferenceService(InferenceDc):
             logger.error(f"Failed to insert documents with exception : {e}")
     
     
-    def query_vector_store(self, query : str):
-        try:
 
+    def query_vector_index(self, query : str):
+        try:
+            
             retriever = VectorIndexRetriever(
-                index = self._vector_index,
-                similarity_top_k=10,
-                vector_store_query_mode =VectorStoreQueryMode.HYBRID 
-            )
-            #response_synthesizer = get_response_synthesizer()
-            #query_engine = RetrieverQueryEngine(
-            #    retriever=retriever,
-            #    response_synthesizer=response_synthesizer,
-            #    node_postprocessors=[self.node_post_processor],
-            #)
-            #response = query_engine.query(query)
+                    index = self.vector_index,
+                    similarity_top_k=10,
+                    vector_store_query_mode =VectorStoreQueryMode.DEFAULT 
+                )
             response = retriever.retrieve(query)
             return response
 
